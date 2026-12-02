@@ -15,19 +15,22 @@ type JWTCustomClaims struct {
 	jwt.RegisteredClaims
 }
 
+const AccessTokenTTL = 15 * time.Minute
+
 func GenerateToken(userID, email, username string) (string, error) {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
 		return "", fmt.Errorf("JWT_SECRET environment variable is not set")
 	}
 
+	now := time.Now()
 	claims := &JWTCustomClaims{
 		UserID:   userID,
 		Email:    email,
 		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * 1 * time.Hour)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(now.Add(AccessTokenTTL)),
+			IssuedAt:  jwt.NewNumericDate(now),
 		},
 	}
 

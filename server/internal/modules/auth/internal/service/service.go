@@ -441,7 +441,7 @@ func (s *authService) issueTokens(ctx context.Context, u *userContract.UserDTO) 
 	refreshToken := generateRefreshToken()
 	refreshTokenHash := security.HashToken(refreshToken)
 
-	accessExpiry := time.Now().Add(15 * time.Minute)
+	accessExpiry := time.Now().Add(security.AccessTokenTTL)
 	refreshExpiry := time.Now().Add(24 * time.Hour)
 
 	// 1. Simpan refresh token: refresh_token:<hash> -> userID
