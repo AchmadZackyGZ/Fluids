@@ -464,16 +464,17 @@ Semua di bawah ini **sudah selesai, terverifikasi, dan sudah di-merge ke `dev`**
 | PR #26 (`e71bb1e`) | Fix image MinIO (`ghcr.io/coollabsio/minio`), Makefile kompatibel `cmd.exe`, **Step A** migrasi `0003` (`email_verified` + `deleted_at`), **Step B** extend `UserContract` jadi 6 method |
 | PR #27 (`b1f3f08`) | Fix `PasswordHash` di `GetUserByID` (T-019), **Step C** sambungkan 5 stub auth ke `userContract`, **Step D** aturan logging §5b + sanitasi substring + SHA-256 `HashToken` + index Redis SET per-user + `currentUserID()`/`maskToken()`, aturan reminder PR §12b |
 | PR #28 (`d350222`) | **Step E** 35 unit test & regresi (`platform/security`, `platform/logger`, `auth/internal/service` via `miniredis` + `testify`) + target `make test` & `make test-cover` |
+| PR #29 (`9356832`) | Penyatuan `aturanFluidsAi.md` + sinkronisasi penuh dokumen `.md` + ADR-013 alur branch 3-layer (`T-022`) |
 
 ---
 
-## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (24 Nov 2026)
+## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (2 Des 2026)
 
-**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E sudah tuntas, namun audit kode 24 Nov 2026 menemukan lubang & utang teknis nyata berikut:
+**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E sudah tuntas, Hotfix 1.9.1 (JWT 15m) sudah selesai (`T-023`); sisa temuan audit aktual:
 
 | # | Temuan Terkonfirmasi | Bukti di Kode | Prioritas |
 |---|---|---|---|
-| 1 | **JWT expiry 24 jam, bukan 15 menit** (mismatch dengan `accessExpiry` 15m di `auth/service.go:444` & ADR-007) | `server/internal/platform/security/jwt.go:29` (`24 * 1 * time.Hour`) | 🔴 **Hotfix sekarang** |
+| 1 | ~~**JWT expiry 24 jam, bukan 15 menit**~~ → **SUDAH FIXED (`T-023`)** via `AccessTokenTTL = 15 * time.Minute` + 3 test `jwt_test.go` | `server/internal/platform/security/jwt.go:18` | ✅ **Selesai (Hotfix 1.9.1)** |
 | 2 | **IDOR pada `PATCH /api/v1/content/posts/:id`** — tidak cek `post.AuthorID != userID` | `content/internal/delivery/http/handler.go:95-123` | 🔴 **Hotfix sekarang** |
 | 3 | **8× unsafe type assertion `c.Get("user_id").(string)` tanpa `, ok`** → potensi panic 500 | `content/internal/delivery/http/handler.go` (baris 32, 58, 106, 128, 159, 176, 193, 210) | 🔴 **Hotfix sekarang** |
 | 4 | **Envelope `POST /api/v1/auth/register` flat** (`{token, user}`), sedangkan `Login`/`Refresh` wrapped `{"status":"success","data":...}` → Web `AuthFormCard.tsx:119` gagal simpan `fluids_token` saat register | `auth/internal/delivery/http/handler.go:131` vs `web/.../AuthFormCard.tsx:119` | 🔴 **Hotfix sekarang** |

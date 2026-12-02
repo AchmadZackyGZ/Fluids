@@ -72,7 +72,8 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 | T-019 | 2026-10-17 | 🔴 **Fix**: `PasswordHash` hilang di mapping `GetUserByID` | ✅ | `b050692` | — |
 | T-020 | 2026-10-17 | **Step D** — aturan logging + hardening auth (SHA-256, index per-user, anti-panic) | ✅ | `bef1d55`, `b75a2fb`, `6cecb01` | #27 |
 | T-021 | 2026-10-18 | **Step E** — unit test otomatis (35 test: auth service, security, logger) | ✅ | `52b85db`, `e9943a2`, `90f238b` | #28 |
-| T-022 | 2026-11-24 | Audit kode & sinkronisasi penuh `.md` + penyatuan `aturanFluidsAi.md` + sahkan alur branch 3-layer (`dev-zacky → dev → main`) | ✅ | *(PR docs ini)* | — |
+| T-022 | 2026-11-24 | Audit kode & sinkronisasi penuh `.md` + penyatuan `aturanFluidsAi.md` + sahkan alur branch 3-layer (`dev-zacky → dev → main`) | ✅ | `707633e`, `aff0129` | #29 |
+| T-023 | 2026-12-02 | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`jwt_test.go`) | ✅ | *(commit ini)* | — |
 
 ---
 
@@ -365,7 +366,7 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
   Ini yang membuat test **benar-benar dijalankan**, bukan ditinggalkan karena "terlalu ribet".
 
 ### T-022 — Audit kode & sinkronisasi seluruh dokumen `.md` + penyatuan `aturanFluidsAi.md`
-- **Tanggal:** 2026-11-24 · **Status:** ✅
+- **Tanggal:** 2026-11-24 · **Commit:** `707633e`, `aff0129` · **PR:** #29 (`9356832`) · **Status:** ✅
 - **Tujuan:** menyelaraskan seluruh dokumen `.md` dengan realita kode aktual pasca PR #28, menyatukan aturan AI dual-boot Windows ↔ Debian supaya tidak *drift*, serta mengesahkan alur branch 3-layer.
 - **Yang dikerjakan:**
   - Menyatukan `aturanFluidsAi_linux.md` + `aturanFluidsAi_windows.md` menjadi satu file `aturanFluidsAi.md` (lengkap dengan tabel perbedaan environment Windows 10 Home vs Debian 13).
@@ -374,6 +375,18 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
   - Mencatat hasil audit kode aktual sebagai prioritas #1 berikutnya (**Hotfix Keamanan & Kontrak**: JWT 15m, IDOR `content.UpdatePostCaption`, 8× unsafe `user_id`, envelope `Register`, healthcheck MinIO).
   - Memperjelas izin standing bahwa AI boleh & wajib langsung meng-update `.md` setelah task direview & dikonfirmasi fixed, sementara seluruh kode & perintah terminal tetap dijalankan pemilik project.
 - **Verifikasi:** seluruh fakta di `.md` diverifikasi langsung terhadap source code aktual (`main.go`, 6 modul, `platform/**`, `podman-compose.dev.yml`, `App.tsx`, `AuthFormCard.tsx`, `openapi.yaml`).
+
+### T-023 — Hotfix 1.9.1: Enforce JWT access token expiry 15 menit + regression test
+- **Tanggal:** 2026-12-02 · **Status:** ✅ (dikerjakan pemilik project, direview senior)
+- **Tujuan:** menutup mismatch keamanan di mana `security/jwt.go` menandatangani JWT dengan expiry 24 jam, padahal ADR-007 & `auth/service.go` menetapkan 15 menit.
+- **Yang dikerjakan:**
+  - `server/internal/platform/security/jwt.go`: tambah konstanta `const AccessTokenTTL = 15 * time.Minute`, gunakan satu `now := time.Now()` bersama untuk `ExpiresAt` dan `IssuedAt` (menghindari *clock-tick flakiness*).
+  - `server/internal/modules/auth/internal/service/service.go`: ubah `accessExpiry` memakai `security.AccessTokenTTL` (single source of truth).
+  - `server/internal/platform/security/jwt_test.go`: tambah 3 unit & regression test (`TestGenerateAndValidateToken_Sukses`, `TestGenerateToken_ExpirySesuai15Menit`, `TestValidateToken_SecretSalahDitolak`).
+- **Verifikasi:**
+  - `gofmt -w` hanya pada 3 file yang disentuh
+  - `go build ./...` exit 0
+  - `go test ./internal/platform/security/... ./internal/modules/auth/... -v -count=1` → **PASS** (`platform/security` 14/14, `auth/internal/service` 17/17; total 38 unit test di `server/`)
 
 ---
 
@@ -392,4 +405,4 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 
 ---
 
-*Terakhir diperbarui: 2026-11-24 — tambahkan entri setiap task selesai & terverifikasi.*
+*Terakhir diperbarui: 2026-12-02 — tambahkan entri setiap task selesai & terverifikasi.*
