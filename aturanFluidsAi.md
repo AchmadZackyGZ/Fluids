@@ -112,23 +112,23 @@ Aturan arsitektur backend yang WAJIB dijaga:
 
 ---
 
-## 6. STATUS TERVERIFIKASI KODE AKTUAL (2 DES 2026)
+## 6. STATUS TERVERIFIKASI KODE AKTUAL (4 DES 2026)
 
-- **Git**: `dev-zacky` berbasis PR #29 (`9356832` — docs sync) + Hotfix 1.9.1 (`T-023` JWT 15m).
+- **Git**: `dev-zacky` berbasis PR #30 (`c62b57f` — Hotfix 1.9.1 JWT 15m) + Hotfix 1.9.2–1.9.3 (`T-024` IDOR & safe `user_id` di `content`).
 - **Database**: 14 tabel (9 bisnis + 5 `schema_migrations_*`), 11 file migrasi di 5 modul. `users` sudah punya `email_verified` & `deleted_at` (migrasi `0003`).
-- **Backend**: `go build ./...` & `go vet` bersih, **38 unit test PASS** (`platform/security` 14, `platform/logger` 7, `auth/service` 17). 6 modul aktif, **36 endpoint API** (`auth` 10: 7 public + 3 protected; `user` 1: `GET /me`; `content` 9; `social` 11; `notification` 4; `reco` 1 skeleton tanpa ML) + `GET /health`.
+- **Backend**: `go build ./...` & `go vet` bersih, **41 unit test PASS** (`platform/security` 14, `platform/logger` 7, `auth/service` 17, `content/delivery/http` 3). 6 modul aktif, **36 endpoint API** (`auth` 10: 7 public + 3 protected; `user` 1: `GET /me`; `content` 9; `social` 11; `notification` 4; `reco` 1 skeleton tanpa ML) + `GET /health`.
 - **Auth Step A–E SELESAI**: `UserContract` 6 method, JWT HS256 `AccessTokenTTL = 15m`, SHA-256 `security.HashToken`, index Redis SET `user_refresh_tokens:<userID>`, `currentUserID()` anti-panic, `maskToken()`, substring `SanitizeArgs`. Sisa 2 `TODO(step-f)` untuk email RabbitMQ + log `dev token` DEBUG sementara.
 - **Infra**: 5 container (`postgres`, `redis`, `rabbitmq`, `kafka`, `minio`). Baru Postgres & Redis dipakai Go. `fluids-minio` tampil `(unhealthy)` karena healthcheck masih pakai `curl` (false alarm — fix: `["CMD","mc","ready","local"]`).
 - **Frontend**: React 18 + TS + Vite + Tailwind (~9.400 baris, desain final). Hanya login/register yang memanggil API (`App.tsx` juga hit `GET /api/v1/users/me` dan `PUT /api/v1/users/profile` yang belum ada di backend).
 
 ---
 
-## 7. PRIORITAS & URUTAN KERJA (UPDATE 2 DES 2026)
+## 7. PRIORITAS & URUTAN KERJA (UPDATE 4 DES 2026)
 
-1. **SEKARANG — Hotfix Keamanan & Kontrak (1/4 selesai — lanjut Langkah 2/4):**
-   - ✅ **1/4 SELESAI (`T-023`):** Ubah expiry JWT di `server/internal/platform/security/jwt.go` menjadi `AccessTokenTTL = 15 * time.Minute` + `auth/service.go` + 3 regression test `jwt_test.go`.
-   - 🔜 **2/4 BERIKUTNYA:** Tutup IDOR di `content` (`PATCH /api/v1/content/posts/:id` wajib cek `post.AuthorID != userID`) + amankan 8× type assertion `c.Get("user_id").(string)` dengan cek `, ok`.
-   - 🔜 **3/4:** Samakan response envelope `POST /api/v1/auth/register` (`{"status":"success","data":...}`) supaya `AuthFormCard.tsx` berhasil menyimpan `fluids_token` saat register.
+1. **SEKARANG — Hotfix Keamanan & Kontrak (2/4 selesai — lanjut Langkah 3/4):**
+   - ✅ **1/4 SELESAI (`T-023`, PR #30):** Ubah expiry JWT di `server/internal/platform/security/jwt.go` menjadi `AccessTokenTTL = 15 * time.Minute` + `auth/service.go` + 3 regression test `jwt_test.go`.
+   - ✅ **2/4 SELESAI (`T-024`):** Tutup IDOR di `content` (`PATCH /api/v1/content/posts/:id` cek `existing.AuthorID != userID` → `403`) + amankan 8× `c.Get("user_id")` dengan `currentUserID()` + 3 handler regression test `handler_test.go`.
+   - 🔜 **3/4 BERIKUTNYA:** Samakan response envelope `POST /api/v1/auth/register` (`{"status":"success","data":...}`) supaya `AuthFormCard.tsx` berhasil menyimpan `fluids_token` saat register.
    - 🔜 **4/4:** Perbaiki healthcheck MinIO di `deploy/podman/podman-compose.dev.yml` (`["CMD","mc","ready","local"]`).
 2. **User Profile Endpoints + MinIO (`platform/storage/`):** `GET /api/v1/users/:username`, `PATCH /api/v1/users/me` (selaraskan dengan `App.tsx`), `POST /api/v1/users/me/avatar`, rapikan logging `user/handler.go` sesuai §5b, tambah unit test.
 3. **Step F — RabbitMQ (`platform/messaging/`) + Email Worker:** topology idempotent, publisher + consumer (retry 3× + DLQ), sambungkan 2 `TODO(step-f)` di `auth` + welcome email `user.registered`, hapus blok `dev token` DEBUG.
