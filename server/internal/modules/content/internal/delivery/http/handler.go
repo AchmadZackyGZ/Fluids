@@ -22,6 +22,11 @@ func NewContentHandler(svc service.ContentService) *ContentHandler {
 
 // POST /api/v1/content/posts
 func (h *ContentHandler) CreatePost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	var req contracts.CreatePostReq
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
@@ -29,7 +34,7 @@ func (h *ContentHandler) CreatePost(c echo.Context) error {
 
 	// author_id TIDAK boleh dipercaya dari body request (celah impersonation).
 	// Selalu ambil dari JWT claims yang sudah divalidasi JWTMiddleWare.
-	req.AuthorID = c.Get("user_id").(string)
+	req.AuthorID = userID
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "create post attempt", "author_id", req.AuthorID)
@@ -49,13 +54,17 @@ func (h *ContentHandler) CreatePost(c echo.Context) error {
 
 // GET /api/v1/content/feed
 func (h *ContentHandler) ListFeed(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	var req contracts.ListFeedReq
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid query params"})
 	}
 
 	ctx := c.Request().Context()
-	userID := c.Get("user_id").(string)
 	logger.InfoCtx(ctx, "list feed attempt", "user_id", userID, "limit", req.Limit, "before", req.Before, "post_type", req.PostType)
 
 	posts, err := h.svc.ListFeed(ctx, req)
@@ -93,6 +102,11 @@ func (h *ContentHandler) GetPostByID(c echo.Context) error {
 
 // PATCH /api/v1/content/posts/:id
 func (h *ContentHandler) UpdatePostCaption(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
 
 	var body struct {
@@ -103,8 +117,20 @@ func (h *ContentHandler) UpdatePostCaption(c echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
-	userID := c.Get("user_id").(string)
-	logger.InfoCtx(ctx, "update post caption attempt", "post_id", id, "user_id", userID)
+	logger.DebugCtx(ctx, "update post caption attempt", "post_id", id, "user_id", userID)
+
+	// TUTUP IDOR: cek kepemilikan postingan sebelum mengizinkan update
+	existing, err := h.svc.GetPostByID(ctx, id)
+	if err != nil {
+		logger.ErrorCtx(ctx, "update post caption failed: get post error", "error", err, "post_id", id, "user_id", userID)
+		return h.handleContentError(c, err)
+	}
+	if existing.AuthorID != userID {
+		logger.WarnCtx(ctx, "update post caption forbidden", "post_id", id, "user_id", userID, "author_id", existing.AuthorID)
+		return c.JSON(http.StatusForbidden, map[string]string{
+			"error": "you are not allowed to update this post",
+		})
+	}
 
 	post, err := h.svc.UpdatePostCaption(ctx, contracts.UpdatePostCaptionReq{
 		PostID:  id,
@@ -124,8 +150,12 @@ func (h *ContentHandler) UpdatePostCaption(c echo.Context) error {
 
 // DELETE /api/v1/content/posts/:id
 func (h *ContentHandler) DeletePost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
-	userID := c.Get("user_id").(string)
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "delete post attempt", "post_id", id, "user_id", userID)
@@ -138,7 +168,7 @@ func (h *ContentHandler) DeletePost(c echo.Context) error {
 	}
 
 	if post.AuthorID != userID {
-		logger.ErrorCtx(ctx, "delete post failed: unauthorized", "post_id", id, "user_id", userID, "author_id", post.AuthorID)
+		logger.WarnCtx(ctx, "delete post forbidden", "post_id", id, "user_id", userID, "author_id", post.AuthorID)
 		return c.JSON(http.StatusForbidden, map[string]string{
 			"error": "you are not allowed to delete this post",
 		})
@@ -155,8 +185,12 @@ func (h *ContentHandler) DeletePost(c echo.Context) error {
 
 // POST /api/v1/content/posts/:id/like
 func (h *ContentHandler) LikePost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
-	userID := c.Get("user_id").(string)
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "like post attempt", "post_id", id, "user_id", userID)
@@ -172,8 +206,12 @@ func (h *ContentHandler) LikePost(c echo.Context) error {
 
 // DELETE /api/v1/content/posts/:id/like
 func (h *ContentHandler) UnlikePost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
-	userID := c.Get("user_id").(string)
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "unlike post attempt", "post_id", id, "user_id", userID)
@@ -189,8 +227,12 @@ func (h *ContentHandler) UnlikePost(c echo.Context) error {
 
 // POST /api/v1/content/posts/:id/comment
 func (h *ContentHandler) CommentOnPost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
-	userID := c.Get("user_id").(string)
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "comment on post attempt", "post_id", id, "user_id", userID)
@@ -206,8 +248,12 @@ func (h *ContentHandler) CommentOnPost(c echo.Context) error {
 
 // POST /api/v1/content/posts/:id/share
 func (h *ContentHandler) SharePost(c echo.Context) error {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return unauthorized(c)
+	}
+
 	id := c.Param("id")
-	userID := c.Get("user_id").(string)
 
 	ctx := c.Request().Context()
 	logger.InfoCtx(ctx, "share post attempt", "post_id", id, "user_id", userID)
@@ -219,6 +265,18 @@ func (h *ContentHandler) SharePost(c echo.Context) error {
 
 	logger.InfoCtx(ctx, "share post success", "post_id", id, "user_id", userID)
 	return c.JSON(http.StatusOK, map[string]string{"status": "success"})
+}
+
+func currentUserID(c echo.Context) (string, bool) {
+	userID, ok := c.Get("user_id").(string)
+	if !ok || userID == "" {
+		return "", false
+	}
+	return userID, true
+}
+
+func unauthorized(c echo.Context) error {
+	return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 }
 
 // handleContentError memetakan sentinel error domain menjadi HTTP status code yang presisi
