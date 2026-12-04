@@ -465,18 +465,19 @@ Semua di bawah ini **sudah selesai, terverifikasi, dan sudah di-merge ke `dev`**
 | PR #27 (`b1f3f08`) | Fix `PasswordHash` di `GetUserByID` (T-019), **Step C** sambungkan 5 stub auth ke `userContract`, **Step D** aturan logging §5b + sanitasi substring + SHA-256 `HashToken` + index Redis SET per-user + `currentUserID()`/`maskToken()`, aturan reminder PR §12b |
 | PR #28 (`d350222`) | **Step E** 35 unit test & regresi (`platform/security`, `platform/logger`, `auth/internal/service` via `miniredis` + `testify`) + target `make test` & `make test-cover` |
 | PR #29 (`9356832`) | Penyatuan `aturanFluidsAi.md` + sinkronisasi penuh dokumen `.md` + ADR-013 alur branch 3-layer (`T-022`) |
+| PR #30 (`c62b57f`) | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`T-023`) |
 
 ---
 
-## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (2 Des 2026)
+## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (4 Des 2026)
 
-**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E sudah tuntas, Hotfix 1.9.1 (JWT 15m) sudah selesai (`T-023`); sisa temuan audit aktual:
+**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E & Hotfix 1.9.1–1.9.3 sudah tuntas (`T-023`, `T-024`); sisa temuan audit aktual:
 
 | # | Temuan Terkonfirmasi | Bukti di Kode | Prioritas |
 |---|---|---|---|
-| 1 | ~~**JWT expiry 24 jam, bukan 15 menit**~~ → **SUDAH FIXED (`T-023`)** via `AccessTokenTTL = 15 * time.Minute` + 3 test `jwt_test.go` | `server/internal/platform/security/jwt.go:18` | ✅ **Selesai (Hotfix 1.9.1)** |
-| 2 | **IDOR pada `PATCH /api/v1/content/posts/:id`** — tidak cek `post.AuthorID != userID` | `content/internal/delivery/http/handler.go:95-123` | 🔴 **Hotfix sekarang** |
-| 3 | **8× unsafe type assertion `c.Get("user_id").(string)` tanpa `, ok`** → potensi panic 500 | `content/internal/delivery/http/handler.go` (baris 32, 58, 106, 128, 159, 176, 193, 210) | 🔴 **Hotfix sekarang** |
+| 1 | ~~**JWT expiry 24 jam, bukan 15 menit**~~ → **SUDAH FIXED (`T-023`, PR #30)** via `AccessTokenTTL = 15 * time.Minute` + 3 test `jwt_test.go` | `server/internal/platform/security/jwt.go:18` | ✅ **Selesai** |
+| 2 | ~~**IDOR pada `PATCH /api/v1/content/posts/:id`**~~ → **SUDAH FIXED (`T-024`)** via ownership check `existing.AuthorID != userID` (`403`) + regression test | `content/internal/delivery/http/handler.go:123-133` | ✅ **Selesai** |
+| 3 | ~~**8× unsafe `c.Get("user_id").(string)` di `content`**~~ → **SUDAH FIXED (`T-024`)** via helper `currentUserID()` + regression test anti-panic | `content/internal/delivery/http/handler.go:270-280` | ✅ **Selesai** |
 | 4 | **Envelope `POST /api/v1/auth/register` flat** (`{token, user}`), sedangkan `Login`/`Refresh` wrapped `{"status":"success","data":...}` → Web `AuthFormCard.tsx:119` gagal simpan `fluids_token` saat register | `auth/internal/delivery/http/handler.go:131` vs `web/.../AuthFormCard.tsx:119` | 🔴 **Hotfix sekarang** |
 | 5 | **Healthcheck MinIO pakai `curl`** (tidak ada di image → false alarm `unhealthy`) | `deploy/podman/podman-compose.dev.yml:84` | 🔴 **Hotfix sekarang** |
 | 6 | **Endpoint profil user belum lengkap** — `user` baru punya `GET /me`; `App.tsx:115` memanggil `PUT /api/v1/users/profile` (404) & `platform/storage/` belum ada | `user/module.go:13-17`, `web/.../App.tsx:115` | 🟡 **Setelah Hotfix** |

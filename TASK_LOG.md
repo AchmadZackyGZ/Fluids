@@ -73,7 +73,8 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 | T-020 | 2026-10-17 | **Step D** — aturan logging + hardening auth (SHA-256, index per-user, anti-panic) | ✅ | `bef1d55`, `b75a2fb`, `6cecb01` | #27 |
 | T-021 | 2026-10-18 | **Step E** — unit test otomatis (35 test: auth service, security, logger) | ✅ | `52b85db`, `e9943a2`, `90f238b` | #28 |
 | T-022 | 2026-11-24 | Audit kode & sinkronisasi penuh `.md` + penyatuan `aturanFluidsAi.md` + sahkan alur branch 3-layer (`dev-zacky → dev → main`) | ✅ | `707633e`, `aff0129` | #29 |
-| T-023 | 2026-12-02 | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`jwt_test.go`) | ✅ | *(commit ini)* | — |
+| T-023 | 2026-12-02 | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`jwt_test.go`) | ✅ | `c3d25a7`, `a0109ea` | #30 |
+| T-024 | 2026-12-04 | **Hotfix 1.9.2–1.9.3** — tutup IDOR `content.UpdatePostCaption` + amankan 8× `user_id` + 3 handler regression tests | ✅ | *(commit ini)* | — |
 
 ---
 
@@ -377,7 +378,7 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 - **Verifikasi:** seluruh fakta di `.md` diverifikasi langsung terhadap source code aktual (`main.go`, 6 modul, `platform/**`, `podman-compose.dev.yml`, `App.tsx`, `AuthFormCard.tsx`, `openapi.yaml`).
 
 ### T-023 — Hotfix 1.9.1: Enforce JWT access token expiry 15 menit + regression test
-- **Tanggal:** 2026-12-02 · **Status:** ✅ (dikerjakan pemilik project, direview senior)
+- **Tanggal:** 2026-12-02 · **Commit:** `c3d25a7`, `a0109ea` · **PR:** #30 (`c62b57f`) · **Status:** ✅ (dikerjakan pemilik project, direview senior)
 - **Tujuan:** menutup mismatch keamanan di mana `security/jwt.go` menandatangani JWT dengan expiry 24 jam, padahal ADR-007 & `auth/service.go` menetapkan 15 menit.
 - **Yang dikerjakan:**
   - `server/internal/platform/security/jwt.go`: tambah konstanta `const AccessTokenTTL = 15 * time.Minute`, gunakan satu `now := time.Now()` bersama untuk `ExpiresAt` dan `IssuedAt` (menghindari *clock-tick flakiness*).
@@ -387,6 +388,21 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
   - `gofmt -w` hanya pada 3 file yang disentuh
   - `go build ./...` exit 0
   - `go test ./internal/platform/security/... ./internal/modules/auth/... -v -count=1` → **PASS** (`platform/security` 14/14, `auth/internal/service` 17/17; total 38 unit test di `server/`)
+
+### T-024 — Hotfix 1.9.2–1.9.3: Tutup IDOR `UpdatePostCaption` + safe `currentUserID()` + regression test `content`
+- **Tanggal:** 2026-12-04 · **Status:** ✅
+- **Tujuan:** menutup celah OWASP API1 (IDOR) di `PATCH /api/v1/content/posts/:id` yang memungkinkan user lain mengubah caption post orang lain, serta menghilangkan 8× type assertion `c.Get("user_id").(string)` yang rawan runtime panic di `content/handler.go`.
+- **Yang dikerjakan:**
+  - `server/internal/modules/content/internal/delivery/http/handler.go`:
+    - Tambah helper `currentUserID(c)` (cek `, ok` + non-empty) dan `unauthorized(c)` (`401`).
+    - Ganti semua 8× `c.Get("user_id").(string)` (`CreatePost`, `ListFeed`, `UpdatePostCaption`, `DeletePost`, `LikePost`, `UnlikePost`, `CommentOnPost`, `SharePost`).
+    - Tambah cek kepemilikan `existing.AuthorID != userID` → `403 Forbidden` di `UpdatePostCaption` + `WarnCtx` untuk `403` di `UpdatePostCaption` & `DeletePost`, serta `DebugCtx` untuk `update post caption attempt`.
+  - `server/internal/modules/content/internal/delivery/http/handler_test.go`: tambah 3 unit & regression test menggunakan `net/http/httptest` + Echo context + `fakeContentService` (`TestUpdatePostCaption_BukanPemilikDitolak403`, `TestUpdatePostCaption_PemilikSukses200`, `TestCreatePost_TanpaUserIDTidakPanic401`).
+- **Verifikasi:**
+  - `Select-String -Pattern '\.\(string\)'` pada `content/handler.go` → hanya 1 hasil di dalam helper `currentUserID()`
+  - `gofmt -w` pada 2 file yang disentuh
+  - `go test ./internal/modules/content/... -v -count=1` → **PASS** (3/3, `0.241s`; total **41 unit test** di `server/`)
+  - `go build ./...` → exit 0
 
 ---
 
@@ -405,4 +421,4 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 
 ---
 
-*Terakhir diperbarui: 2026-12-02 — tambahkan entri setiap task selesai & terverifikasi.*
+*Terakhir diperbarui: 2026-12-04 — tambahkan entri setiap task selesai & terverifikasi.*
