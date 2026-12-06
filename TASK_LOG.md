@@ -74,7 +74,8 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 | T-021 | 2026-10-18 | **Step E** — unit test otomatis (35 test: auth service, security, logger) | ✅ | `52b85db`, `e9943a2`, `90f238b` | #28 |
 | T-022 | 2026-11-24 | Audit kode & sinkronisasi penuh `.md` + penyatuan `aturanFluidsAi.md` + sahkan alur branch 3-layer (`dev-zacky → dev → main`) | ✅ | `707633e`, `aff0129` | #29 |
 | T-023 | 2026-12-02 | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`jwt_test.go`) | ✅ | `c3d25a7`, `a0109ea` | #30 |
-| T-024 | 2026-12-04 | **Hotfix 1.9.2–1.9.3** — tutup IDOR `content.UpdatePostCaption` + amankan 8× `user_id` + 3 handler regression tests | ✅ | *(commit ini)* | — |
+| T-024 | 2026-12-04 | **Hotfix 1.9.2–1.9.3** — tutup IDOR `content.UpdatePostCaption` + amankan 8× `user_id` + 3 handler regression tests | ✅ | `d758df9`, `121f6d4` | #31 |
+| T-025 | 2026-12-06 | **Hotfix 1.9.4** — samakan response envelope `POST /api/v1/auth/register` (`{"status":"success","data":res}`) + 2 handler regression tests | ✅ | *(commit ini)* | — |
 
 ---
 
@@ -390,7 +391,7 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
   - `go test ./internal/platform/security/... ./internal/modules/auth/... -v -count=1` → **PASS** (`platform/security` 14/14, `auth/internal/service` 17/17; total 38 unit test di `server/`)
 
 ### T-024 — Hotfix 1.9.2–1.9.3: Tutup IDOR `UpdatePostCaption` + safe `currentUserID()` + regression test `content`
-- **Tanggal:** 2026-12-04 · **Status:** ✅
+- **Tanggal:** 2026-12-04 · **Commit:** `d758df9`, `121f6d4` · **PR:** #31 (`908b280`) · **Status:** ✅
 - **Tujuan:** menutup celah OWASP API1 (IDOR) di `PATCH /api/v1/content/posts/:id` yang memungkinkan user lain mengubah caption post orang lain, serta menghilangkan 8× type assertion `c.Get("user_id").(string)` yang rawan runtime panic di `content/handler.go`.
 - **Yang dikerjakan:**
   - `server/internal/modules/content/internal/delivery/http/handler.go`:
@@ -402,6 +403,17 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
   - `Select-String -Pattern '\.\(string\)'` pada `content/handler.go` → hanya 1 hasil di dalam helper `currentUserID()`
   - `gofmt -w` pada 2 file yang disentuh
   - `go test ./internal/modules/content/... -v -count=1` → **PASS** (3/3, `0.241s`; total **41 unit test** di `server/`)
+  - `go build ./...` → exit 0
+
+### T-025 — Hotfix 1.9.4: Samakan response envelope `POST /api/v1/auth/register` + regression test
+- **Tanggal:** 2026-12-06 · **Status:** ✅
+- **Tujuan:** menyamakan kontrak JSON response `POST /api/v1/auth/register` dengan `Login` & `RefreshToken` (`{"status":"success","data":res}`) agar frontend (`AuthFormCard.tsx:119` membaca `data.data?.token`) menyimpan `fluids_token` saat registrasi (menutup silent bug token hilang).
+- **Yang dikerjakan:**
+  - `server/internal/modules/auth/internal/delivery/http/handler.go`: membungkus response `Register` dengan `map[string]interface{}{"status": "success", "data": res}` sambil mempertahankan HTTP status `201 Created`, serta menyamakan nama variabel lokal `user` → `res`.
+  - `server/internal/modules/auth/internal/delivery/http/handler_test.go`: tambah 2 unit & regression test (`TestRegister_EnvelopeSesuaiKontrak201`, `TestRegister_EmailSudahTerdaftar409`) dengan `httptest.NewRecorder()` + `json.Unmarshal` + `fakeAuthService`.
+- **Verifikasi:**
+  - `gofmt -w` pada `handler.go` & `handler_test.go`
+  - `go test ./internal/modules/auth/... -v -count=1` → **PASS** (`auth/internal/delivery/http` 2/2 dalam `0.319s`, log 201 `INFO` & 409 `WARN`; `auth/internal/service` 17/17 dalam `2.504s`; total **43 unit test** di `server/`)
   - `go build ./...` → exit 0
 
 ---
@@ -421,4 +433,4 @@ git checkout dev-zacky && git merge dev && git push origin dev-zacky
 
 ---
 
-*Terakhir diperbarui: 2026-12-04 — tambahkan entri setiap task selesai & terverifikasi.*
+*Terakhir diperbarui: 2026-12-06 — tambahkan entri setiap task selesai & terverifikasi.*
