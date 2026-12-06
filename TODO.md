@@ -7,7 +7,7 @@
 > Aturan baru yang wajib dipatuhi: **`[x]` hanya boleh dipakai setelah diverifikasi ke kode** (bukan karena "kelihatannya sudah ditulis").
 > Kalau metodenya ada tapi isinya masih `// TODO:` → tandai `[~]` atau 🟡, **BUKAN** `[x]`.
 
-Last updated: 2026-11-24
+Last updated: 2026-12-06
 
 ---
 
@@ -31,7 +31,7 @@ Ringkasan cepat — **selalu cross-check dengan `AGENTS.md` §8b & `TASK_LOG.md`
 | Auth contracts (1.2) | 🟡 | `errors.go` + `auth_contract.go` ada, tapi `auth/service.go` masih punya duplikasi `service.Err*` & `AuthContract` belum di-provide |
 | Auth Step A–E (1.3, 1.5, 1.8) | `[x]` (sisa Step F + hotfix) | Migrasi `0003`, `UserContract` 6 method, 5 stub tersambung, SHA-256 `HashToken`, Redis SET per-user, `currentUserID()`, 35 unit test PASS (PR #26–#28). Sisa: 2 `TODO(step-f)` RabbitMQ + hotfix JWT 15m & envelope `Register` |
 | Auth repository (1.4) | `[ ]` | Folder `auth/internal/repository/` & `migrations/` belum dibuat (persistensi token masih di Redis) |
-| **Hotfix Keamanan & Kontrak (1.9)** | 🔴 **PRIORITAS #1** | JWT masih `24h` (`jwt.go:29`), IDOR `content.UpdatePostCaption`, 8× unsafe `user_id` di `content`, envelope `Register` flat, healthcheck MinIO `curl` |
+| **Hotfix Keamanan & Kontrak (1.9)** | 🔴 **PRIORITAS #1 (3/4 selesai)** | ✅ JWT 15m (`T-023`, PR #30), ✅ IDOR & safe `user_id` `content` (`T-024`, PR #31), ✅ envelope `Register` (`T-025`). Sisa: healthcheck MinIO `curl` → `mc ready local` |
 | User Profile + MinIO (2.1) | `[ ]` (**PRIORITAS #2**) | `user` baru punya `GET /me`; `App.tsx` hit `PUT /api/v1/users/profile` (404); `platform/storage/` belum ada |
 | RabbitMQ (1.6, 1.7 / Step F) | `[ ]` (**PRIORITAS #3**) | `platform/messaging/` belum ada — container jalan tapi belum dipakai kode Go |
 
@@ -80,12 +80,12 @@ Ringkasan cepat — **selalu cross-check dengan `AGENTS.md` §8b & `TASK_LOG.md`
 | 1.4.4 | SQLC queries untuk CRUD token tables | `server/internal/modules/auth/internal/repository/queries/*.sql` | `[ ]` | |
 | 1.4.5 | Generate SQLC + implementasi `postgres.go` / `redis.go` | `server/internal/modules/auth/internal/repository/` | `[ ]` | |
 
-### 1.5 Auth HTTP Handler — ✅ STEP C–D SELESAI (sisa hotfix envelope `Register` & cookie)
+### 1.5 Auth HTTP Handler — ✅ STEP C–D & HOTFIX ENVELOPE SELESAI (sisa HttpOnly cookie)
 | # | Task | File | Status | Notes |
 |---|------|------|--------|-------|
 | 1.5.1 | Split route `public` (7) + `protected` (3 + `JWTMiddleWare`) = 10 route | `server/internal/modules/auth/module.go` | `[x]` | PR #24 (`02038bf`) |
 | 1.5.2 | Single-source logging (`logAuthError`, `isExpectedAuthError`, `mapError` murni) | `server/internal/modules/auth/internal/delivery/http/handler.go` | `[x]` | Step D (`6cecb01`) |
-| 1.5.3 | `Register` envelope konsisten (`{"status":"success","data":...}`) | Same file | 🔴 | Saat ini return flat → `AuthFormCard.tsx:119` gagal simpan token (**Hotfix #1**) |
+| 1.5.3 | `Register` envelope konsisten (`{"status":"success","data":...}`) | Same file + `handler_test.go` | `[x]` | ✅ Fixed `{"status":"success","data":res}` + 2 handler test PASS (`T-025`) |
 | 1.5.4 | `RefreshToken` & `Login`/`Register` HttpOnly cookie | Same file | 🟡 | Saat ini `RefreshToken` hanya baca body JSON; `Login`/`Register` belum `SetCookie` |
 | 1.5.5 | `Logout`, `ForgotPassword`, `VerifyEmail`, `ResendVerification`, `ResetPassword`, `ChangePassword`, `DeleteAccount` | Same file | `[x]` | Sudah pakai `currentUserID()`, `maskToken()`, `SanitizeArgs` (`6cecb01`) |
 
@@ -117,10 +117,10 @@ Ringkasan cepat — **selalu cross-check dengan `AGENTS.md` §8b & `TASK_LOG.md`
 ### 1.9 🔴 Hotfix Keamanan & Kontrak — PRIORITAS #1 (SEKARANG)
 | # | Task | File | Status | Notes |
 |---|------|------|--------|-------|
-| 1.9.1 | Ubah expiry JWT `24 * 1 * time.Hour` → `15 * time.Minute` + unit test JWT expiry | `server/internal/platform/security/jwt.go`, `jwt_test.go`, `auth/service.go` | `[x]` | ✅ `const AccessTokenTTL = 15 * time.Minute` + 3 test PASS (`T-023`) |
-| 1.9.2 | Tutup IDOR di `UpdatePostCaption` (cek `post.AuthorID != userID` → `403`) | `server/internal/modules/content/internal/delivery/http/handler.go`, `handler_test.go` | `[x]` | ✅ Cek kepemilikan + `WarnCtx` + 2 test PASS (`T-024`) |
-| 1.9.3 | Amankan 8× `c.Get("user_id").(string)` di `content` dengan helper `currentUserID()` (`401`, bukan panic) | Same file | `[x]` | ✅ Semua 8 handler pakai `currentUserID()` + regression test anti-panic PASS (`T-024`) |
-| 1.9.4 | Samakan response envelope `POST /api/v1/auth/register` (`{"status":"success","data":user}`) | `server/internal/modules/auth/internal/delivery/http/handler.go` | `[ ]` | Agar `AuthFormCard.tsx:119` (`data.data?.token`) menyimpan token |
+| 1.9.1 | Ubah expiry JWT `24 * 1 * time.Hour` → `15 * time.Minute` + unit test JWT expiry | `server/internal/platform/security/jwt.go`, `jwt_test.go`, `auth/service.go` | `[x]` | ✅ `const AccessTokenTTL = 15 * time.Minute` + 3 test PASS (`T-023`, PR #30) |
+| 1.9.2 | Tutup IDOR di `UpdatePostCaption` (cek `post.AuthorID != userID` → `403`) | `server/internal/modules/content/internal/delivery/http/handler.go`, `handler_test.go` | `[x]` | ✅ Cek kepemilikan + `WarnCtx` + 2 test PASS (`T-024`, PR #31) |
+| 1.9.3 | Amankan 8× `c.Get("user_id").(string)` di `content` dengan helper `currentUserID()` (`401`, bukan panic) | Same file | `[x]` | ✅ Semua 8 handler pakai `currentUserID()` + regression test anti-panic PASS (`T-024`, PR #31) |
+| 1.9.4 | Samakan response envelope `POST /api/v1/auth/register` (`{"status":"success","data":res}`) | `server/internal/modules/auth/internal/delivery/http/handler.go`, `handler_test.go` | `[x]` | ✅ Envelope `201` konsisten + 2 handler regression test PASS (`T-025`) |
 | 1.9.5 | Perbaiki healthcheck MinIO: `curl` → `["CMD","mc","ready","local"]` | `deploy/podman/podman-compose.dev.yml` | `[ ]` | Hilangkan false alarm `(unhealthy)` |
 | 1.9.6 | Verifikasi: `go build ./...`, `go test ./... -count=1`, `gofmt -l`, smoke test manual | Terminal | `[ ]` | Lalu commit per logical unit → push `dev-zacky` → PR ke `dev` |
 
@@ -336,10 +336,10 @@ Ringkasan cepat — **selalu cross-check dengan `AGENTS.md` §8b & `TASK_LOG.md`
 
 **Priority Order:**
 
-1. 🔴 **1.9 Hotfix Keamanan & Kontrak (sedang berjalan — 2/4 selesai):**
+1. 🔴 **1.9 Hotfix Keamanan & Kontrak (sedang berjalan — 3/4 selesai):**
    - ✅ `jwt.go` + `service.go` + `jwt_test.go`: expiry JWT `24h` → `15m` + 3 regression test PASS (`T-023`, PR #30)
-   - ✅ `content/handler.go` + `handler_test.go`: tutup IDOR `UpdatePostCaption` + amankan 8× `c.Get("user_id")` dengan `, ok` + 3 regression test PASS (`T-024`)
-   - 🔜 `auth/handler.go`: samakan envelope `Register` (`{"status":"success","data":...}`) agar `AuthFormCard.tsx` menyimpan token
+   - ✅ `content/handler.go` + `handler_test.go`: tutup IDOR `UpdatePostCaption` + amankan 8× `c.Get("user_id")` dengan `, ok` + 3 regression test PASS (`T-024`, PR #31)
+   - ✅ `auth/handler.go` + `handler_test.go`: samakan envelope `Register` (`{"status":"success","data":res}`, `201`) + 2 regression test PASS (`T-025`)
    - 🔜 `podman-compose.dev.yml`: perbaiki healthcheck MinIO (`["CMD","mc","ready","local"]`)
 2. 🟡 **2.1 User Profile Endpoints + MinIO (`platform/storage/`):**
    - `GET /api/v1/users/:username`, `PATCH /api/v1/users/me` (selaraskan dengan `App.tsx`), `POST /api/v1/users/me/avatar`
@@ -353,4 +353,4 @@ Ringkasan cepat — **selalu cross-check dengan `AGENTS.md` §8b & `TASK_LOG.md`
 
 ---
 
-*Last updated: 2026-12-04 — Update this file setiap task selesai. **`[x]` hanya kalau sudah diverifikasi ke kode.***
+*Last updated: 2026-12-06 — Update this file setiap task selesai. **`[x]` hanya kalau sudah diverifikasi ke kode.***

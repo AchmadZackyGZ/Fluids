@@ -4,7 +4,7 @@
 > alur branch, stack, struktur folder, cara menjalankan, konvensi ngoding,
 > dan **status pekerjaan terkini** supaya pekerjaan yang sudah selesai tidak diulang.
 
-Terakhir diperbarui: 24 November 2026
+Terakhir diperbarui: 6 Desember 2026
 
 > 📌 **Dokumen lain & perannya** (supaya tidak tumpang tindih):
 > - `aturanFluidsAi.md` → peran mentor, aturan keras, workflow dual-boot Windows ↔ Debian, prioritas kerja terkini.
@@ -466,19 +466,20 @@ Semua di bawah ini **sudah selesai, terverifikasi, dan sudah di-merge ke `dev`**
 | PR #28 (`d350222`) | **Step E** 35 unit test & regresi (`platform/security`, `platform/logger`, `auth/internal/service` via `miniredis` + `testify`) + target `make test` & `make test-cover` |
 | PR #29 (`9356832`) | Penyatuan `aturanFluidsAi.md` + sinkronisasi penuh dokumen `.md` + ADR-013 alur branch 3-layer (`T-022`) |
 | PR #30 (`c62b57f`) | **Hotfix 1.9.1** — enforce JWT access token expiry `15m` (`AccessTokenTTL`) + 3 regression tests (`T-023`) |
+| PR #31 (`908b280`) | **Hotfix 1.9.2–1.9.3** — tutup IDOR `content.UpdatePostCaption` + amankan 8× `user_id` (`currentUserID()`) + 3 handler regression tests (`T-024`) |
 
 ---
 
-## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (4 Des 2026)
+## 8b. 🔴 REALITAS vs DOKUMEN — Audit Kode Terkini (6 Des 2026)
 
-**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E & Hotfix 1.9.1–1.9.3 sudah tuntas (`T-023`, `T-024`); sisa temuan audit aktual:
+**Selalu verifikasi ke kode aktual**, jangan percaya checklist lama. Auth Step A–E & Hotfix 1.9.1–1.9.4 sudah tuntas (`T-023`, `T-024`, `T-025`); sisa temuan audit aktual:
 
 | # | Temuan Terkonfirmasi | Bukti di Kode | Prioritas |
 |---|---|---|---|
 | 1 | ~~**JWT expiry 24 jam, bukan 15 menit**~~ → **SUDAH FIXED (`T-023`, PR #30)** via `AccessTokenTTL = 15 * time.Minute` + 3 test `jwt_test.go` | `server/internal/platform/security/jwt.go:18` | ✅ **Selesai** |
-| 2 | ~~**IDOR pada `PATCH /api/v1/content/posts/:id`**~~ → **SUDAH FIXED (`T-024`)** via ownership check `existing.AuthorID != userID` (`403`) + regression test | `content/internal/delivery/http/handler.go:123-133` | ✅ **Selesai** |
-| 3 | ~~**8× unsafe `c.Get("user_id").(string)` di `content`**~~ → **SUDAH FIXED (`T-024`)** via helper `currentUserID()` + regression test anti-panic | `content/internal/delivery/http/handler.go:270-280` | ✅ **Selesai** |
-| 4 | **Envelope `POST /api/v1/auth/register` flat** (`{token, user}`), sedangkan `Login`/`Refresh` wrapped `{"status":"success","data":...}` → Web `AuthFormCard.tsx:119` gagal simpan `fluids_token` saat register | `auth/internal/delivery/http/handler.go:131` vs `web/.../AuthFormCard.tsx:119` | 🔴 **Hotfix sekarang** |
+| 2 | ~~**IDOR pada `PATCH /api/v1/content/posts/:id`**~~ → **SUDAH FIXED (`T-024`, PR #31)** via ownership check `existing.AuthorID != userID` (`403`) + regression test | `content/internal/delivery/http/handler.go:123-133` | ✅ **Selesai** |
+| 3 | ~~**8× unsafe `c.Get("user_id").(string)` di `content`**~~ → **SUDAH FIXED (`T-024`, PR #31)** via helper `currentUserID()` + regression test anti-panic | `content/internal/delivery/http/handler.go:270-280` | ✅ **Selesai** |
+| 4 | ~~**Envelope `POST /api/v1/auth/register` flat**~~ → **SUDAH FIXED (`T-025`)** via `{"status":"success","data":res}` (`201`) + 2 handler regression tests `auth/handler_test.go` | `auth/internal/delivery/http/handler.go:131-134` | ✅ **Selesai** |
 | 5 | **Healthcheck MinIO pakai `curl`** (tidak ada di image → false alarm `unhealthy`) | `deploy/podman/podman-compose.dev.yml:84` | 🔴 **Hotfix sekarang** |
 | 6 | **Endpoint profil user belum lengkap** — `user` baru punya `GET /me`; `App.tsx:115` memanggil `PUT /api/v1/users/profile` (404) & `platform/storage/` belum ada | `user/module.go:13-17`, `web/.../App.tsx:115` | 🟡 **Setelah Hotfix** |
 | 7 | **2 `TODO(step-f)` RabbitMQ + log `dev token` DEBUG** di `auth/service.go` (`platform/messaging/` belum ada) | `auth/internal/service/service.go:236-239, 317-320` | 🟡 **Step F** |

@@ -121,14 +121,17 @@ func (h *AuthHandler) Register(c echo.Context) error {
 	ctx := c.Request().Context()
 	logger.DebugCtx(ctx, "register attempt", "email", req.Email)
 
-	user, err := h.svc.Register(ctx, req)
+	res, err := h.svc.Register(ctx, req)
 	if err != nil {
 		h.logAuthError(c, "register failed", err, "email", req.Email)
 		return h.mapError(c, err)
 	}
 
-	logger.InfoCtx(ctx, "user registered", "user_id", user.User.ID, "email", user.User.Email)
-	return c.JSON(http.StatusCreated, user)
+	logger.InfoCtx(ctx, "user registered", "user_id", res.User.ID, "email", res.User.Email)
+	return c.JSON(http.StatusCreated, map[string]interface{}{
+		"status": "success",
+		"data":   res,
+	})
 }
 
 // POST /api/v1/auth/login
